@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse
 from app.analysis import scout, strategist, lab, shield, coordinator
 
 BASE = "https://api.binance.com"
-WATCHLIST = [s.strip().upper() for s in os.getenv("WATCHLIST", "BTCUSDT,ETHUSDT,SOLUSDT").split(",") if s.strip()]
+WATCHLIST = [s.strip().upper() for s in os.getenv("WATCHLIST", "BTCUSDT,ETHUSDT,SOLUSDT,ZECUSDT,HYPEUSDT").split(",") if s.strip()]
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT = os.getenv("TELEGRAM_CHAT_ID", "").strip()
 ALERT_COOLDOWN_SECONDS = max(60, int(os.getenv("ALERT_COOLDOWN_SECONDS", "14400")))
