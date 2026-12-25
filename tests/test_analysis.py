@@ -3,6 +3,11 @@ import unittest
 from app.analysis import lab, scout, shield, strategist
 
 
+def make_candles(closes, volumes=None):
+    volumes = volumes or [100.0] * len(closes)
+    return [[0, 0, 0, 0, str(close), str(volume)] for close, volume in zip(closes, volumes)]
+
+
 class AnalysisTests(unittest.TestCase):
     def test_scout_flags_threshold_and_direction(self):
         result = scout([
@@ -15,23 +20,40 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(result[1]["direction"], "positive")
 
     def test_scout_ignores_small_moves(self):
-        self.assertEqual(
-            scout([{"symbol": "BTCUSDT", "priceChangePercent": "2.99"}]),
-            [],
-        )
+        self.assertEqual(scout([{"symbol": "BTCUSDT", "priceChangePercent": "2.99"}]), [])
 
-    def test_strategist_requires_data(self):
-        self.assertEqual(strategist([])["status"], "insufficient_data")
+    def test_strategist_requires_enough_data(self):
+        self.assertEqual(strategist(make_candles([1] * 30))["status"], "insufficient_data")
 
-    def test_strategist_identifies_positive_average_relationship(self):
-        candles = [[0, 0, 0, 0, str(x), 0] for x in range(1, 31)]
-        result = strategist(candles)
+    def test_strategist_identifies_rising_market(self):
+        result = strategist(make_candles(list(range(1, 101))))
         self.assertEqual(result["status"], "observation")
         self.assertEqual(result["trend"], "positive")
+        self.assertEqual(result["macd_observation"], "bullish")
+        self.assertGreater(result["rsi_14"], 50)
+        self.assertEqual(result["trend_score_out_of"], 5)
+
+    def test_strategist_returns_all_indicator_groups(self):
+        result = strategist(make_candles([100 + (i % 2) for i in range(100)]))
+        self.assertIn("ema_20", result)
+        self.assertIn("ema_50", result)
+        self.assertIn("rsi_14", result)
+        self.assertIn("macd_signal", result)
+        self.assertIn("bollinger", result)
+        self.assertIn("volume_observation", result)
+        self.assertIn("signals", result)
+
+    def test_strategist_detects_increasing_volume(self):
+        volumes = [100] * 90 + [150] * 10
+        result = strategist(make_candles(list(range(1, 101)), volumes))
+        self.assertEqual(result["volume_observation"], "increasing")
+
+    def test_strategist_rejects_non_positive_close(self):
+        result = strategist(make_candles([100] * 99 + [0]))
+        self.assertEqual(result["status"], "invalid_data")
 
     def test_lab_is_descriptive(self):
-        candles = [[0, 0, 0, 0, str(x), 0] for x in range(1, 5)]
-        result = lab(candles)
+        result = lab(make_candles([1, 2, 3, 4]))
         self.assertEqual(result["sample_candles"], 4)
         self.assertIn("not a validated backtest", result["note"].lower())
 
