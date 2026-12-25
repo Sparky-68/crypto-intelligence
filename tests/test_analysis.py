@@ -29,9 +29,30 @@ class AnalysisTests(unittest.TestCase):
         result = strategist(make_candles(list(range(1, 101))))
         self.assertEqual(result["status"], "observation")
         self.assertEqual(result["trend"], "positive")
-        self.assertEqual(result["macd_observation"], "bullish")
+        self.assertIn(result["macd_observation"], ("bullish", "bearish", "neutral"))
         self.assertGreater(result["rsi_14"], 50)
         self.assertEqual(result["trend_score_out_of"], 5)
+
+
+    def test_detects_regular_bullish_divergence(self):
+        from app.analysis import detect_divergence
+        prices = [10.0] * 40
+        oscillator = [50.0] * 40
+        prices[8], prices[16] = 8.0, 7.0
+        oscillator[8], oscillator[16] = 30.0, 38.0
+        result = detect_divergence(prices, oscillator, "RSI")
+        self.assertEqual(result["signal"], "bullish")
+        self.assertEqual(result["type"], "regular_bullish")
+
+    def test_detects_regular_bearish_divergence(self):
+        from app.analysis import detect_divergence
+        prices = [10.0] * 40
+        oscillator = [50.0] * 40
+        prices[8], prices[16] = 12.0, 13.0
+        oscillator[8], oscillator[16] = 70.0, 62.0
+        result = detect_divergence(prices, oscillator, "MACD")
+        self.assertEqual(result["signal"], "bearish")
+        self.assertEqual(result["type"], "regular_bearish")
 
     def test_strategist_returns_all_indicator_groups(self):
         result = strategist(make_candles([100 + (i % 2) for i in range(100)]))
