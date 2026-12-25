@@ -83,18 +83,16 @@ async def refresh_markets():
     return _latest_snapshot
 
 
-async def send_daily_briefing():
+async def send_daily_briefing() -> bool:
     if not TELEGRAM_TOKEN or not TELEGRAM_CHAT:
-        return
+        return False
     try:
         snapshot = await refresh_markets()
     except (httpx.HTTPError, KeyError, ValueError):
-        await telegram_send("Crypto Intelligence daily briefing: market data is currently unavailable.")
-        return
+        return await telegram_send("Crypto Intelligence daily briefing: market data is currently unavailable.")
     markets = snapshot["markets"]
     if not markets:
-        await telegram_send("Crypto Intelligence daily briefing: no watchlist market data was returned.")
-        return
+        return await telegram_send("Crypto Intelligence daily briefing: no watchlist market data was returned.")
     lines = ["Crypto Intelligence — daily market briefing", ""]
     for item in markets:
         lines.append(f"{item['symbol']}: {float(item['lastPrice']):,.8g} ({float(item['priceChangePercent']):+.2f}% / 24h)")
@@ -103,7 +101,7 @@ async def send_daily_briefing():
     lines.extend([f"• {x['symbol']}: {x['change_24h_pct']:+.2f}%" for x in movers] or ["• No watchlist asset crossed the alert threshold."])
     lines.append("")
     lines.append("Read-only information; not a recommendation. No trades are possible from this service.")
-    await telegram_send("\n".join(lines))
+    return await telegram_send("\n".join(lines))
 
 
 def briefing_due(now: datetime) -> bool:
@@ -126,8 +124,8 @@ async def monitor_loop():
             pass
         today = now.date().isoformat()
         if briefing_due(now) and _last_briefing_date != today:
-            await send_daily_briefing()
-            _last_briefing_date = today
+            if await send_daily_briefing():
+                _last_briefing_date = today
         await asyncio.sleep(MONITOR_INTERVAL_SECONDS)
 
 
