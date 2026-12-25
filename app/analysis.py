@@ -31,9 +31,10 @@ def _pivot_indices(values: list[float], kind: str, radius: int = 3) -> list[int]
     pivots = []
     for index in range(radius, len(values) - radius):
         window = values[index - radius:index + radius + 1]
-        if kind == "low" and values[index] == min(window):
+        left, right = values[index - radius:index], values[index + 1:index + radius + 1]
+        if kind == "low" and values[index] < min(left) and values[index] < min(right):
             pivots.append(index)
-        elif kind == "high" and values[index] == max(window):
+        elif kind == "high" and values[index] > max(left) and values[index] > max(right):
             pivots.append(index)
     return pivots
 
