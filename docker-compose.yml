@@ -1,0 +1,18 @@
+services:
+  crypto-intelligence:
+    build: .
+    container_name: crypto-intelligence
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      WATCHLIST: ${WATCHLIST:-BTCUSDT,ETHUSDT,SOLUSDT}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
