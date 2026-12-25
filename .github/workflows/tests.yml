@@ -20,3 +20,14 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Compile application
         run: python -m compileall -q app tests
+
+  container-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: crypto-intelligence:ci
