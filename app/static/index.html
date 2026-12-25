@@ -9,20 +9,33 @@ h1{font-size:1.55rem;margin:0}.muted{color:#9aabc3}.grid{display:grid;grid-templ
 .up{color:#57d6a0}.down{color:#ff8585}button{background:#243b59;color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
 .notice{border-left:3px solid #e4b45e;padding:12px;background:#1b2636;border-radius:6px;margin:18px 0}
 #details{white-space:pre-wrap;line-height:1.55}.pill{font-size:.8rem;color:#b8c8dd}
+.market-card{cursor:pointer;text-align:left;width:100%;font:inherit}.market-card:focus-visible,button:focus-visible{outline:2px solid #8bbcff;outline-offset:3px}
 </style></head><body>
-<header><div><h1>Crypto Intelligence</h1><div class="muted">Read-only market monitoring · no trading</div></div><button onclick="load()">Refresh</button></header>
+<header><div><h1>Crypto Intelligence</h1><div class="muted">Read-only market monitoring · no trading</div></div><button id="refresh" type="button">Refresh</button></header>
 <div class="notice">Information only. No exchange login, wallet access, trade execution or guaranteed signals. Market data may be delayed or unavailable.</div>
-<p class="muted" id="status">Loading public market data…</p><section class="grid" id="markets"></section>
+<p class="muted" id="status" role="status">Loading public market data…</p><section class="grid" id="markets"></section>
 <h2>Market observations</h2><section class="grid" id="observations"></section>
-<h2>Analysis detail</h2><div class="card" id="details">Select a market card to inspect its analysis.</div>
+<h2>Analysis detail</h2><div class="card" id="details" aria-live="polite">Select a market card to inspect its analysis.</div>
 <script>
+const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:8});
-async function load(){document.getElementById('status').textContent='Refreshing…';
-try{const r=await fetch('/api/markets');if(!r.ok)throw Error('Market-data request failed');const d=await r.json();
-document.getElementById('markets').innerHTML=d.markets.map(x=>{let c=Number(x.priceChangePercent);return '<article class="card" onclick="detail(\''+x.symbol+'\')"><b>'+x.symbol+'</b><div class="price">$'+fmt(x.lastPrice)+'</div><span class="'+(c>=0?'up':'down')+'">'+c.toFixed(2)+'% 24h</span><p class="pill">24h quote volume: '+fmt(x.quoteVolume)+'</p><span class="pill">Tap for analysis →</span></article>'}).join('');
-document.getElementById('observations').innerHTML=d.scout.length?d.scout.map(x=>'<article class="card"><b>'+x.symbol+'</b><p>'+x.direction+' momentum watch</p><span>'+x.change_24h_pct+'% in 24 hours</span><p class="muted">'+x.reason+'</p></article>').join(''):'<div class="card muted">No large 24-hour moves in the configured watchlist.</div>';
-document.getElementById('status').textContent='Provider: '+d.provider+' · Updated '+new Date().toLocaleTimeString();
-}catch(e){document.getElementById('status').textContent=e.message+' — retry shortly.'}}
-async function detail(s){const box=document.getElementById('details');box.textContent='Analysing '+s+'…';try{const r=await fetch('/api/analysis/'+s);if(!r.ok)throw Error('Analysis unavailable');box.textContent=JSON.stringify(await r.json(),null,2)}catch(e){box.textContent=e.message}}
-load();setInterval(load,60000);
+function el(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
+async function detail(symbol){const box=$('details');box.textContent='Analysing '+symbol+'…';try{const r=await fetch('/api/analysis/'+encodeURIComponent(symbol));if(!r.ok)throw Error('Analysis unavailable');box.textContent=JSON.stringify(await r.json(),null,2)}catch(e){box.textContent=e.message}}
+async function load(){
+ $('status').textContent='Refreshing…';
+ try{
+  const r=await fetch('/api/markets');if(!r.ok)throw Error('Market-data request failed');const d=await r.json();
+  const markets=$('markets');markets.replaceChildren();
+  for(const x of d.markets){
+   const c=Number(x.priceChangePercent),card=el('button','card market-card');card.type='button';
+   card.append(el('b','',x.symbol),el('div','price','$'+fmt(x.lastPrice)),el('span',c>=0?'up':'down',c.toFixed(2)+'% 24h'),el('p','pill','24h quote volume: '+fmt(x.quoteVolume)),el('span','pill','Tap for analysis →'));
+   card.addEventListener('click',()=>detail(x.symbol));markets.append(card);
+  }
+  const observations=$('observations');observations.replaceChildren();
+  if(d.scout.length){for(const x of d.scout){const card=el('article','card');card.append(el('b','',x.symbol),el('p','',x.direction+' momentum watch'),el('span','',x.change_24h_pct+'% in 24 hours'),el('p','muted',x.reason));observations.append(card)}}
+  else observations.append(el('div','card muted','No large 24-hour moves in the configured watchlist.'));
+  $('status').textContent='Provider: '+d.provider+' · Updated '+new Date().toLocaleTimeString();
+ }catch(e){$('status').textContent=e.message+' — retry shortly.'}
+}
+$('refresh').addEventListener('click',load);load();setInterval(load,60000);
 </script></body></html>
