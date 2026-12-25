@@ -26,6 +26,49 @@ def rsi(values: list[float], period: int = 14) -> float:
     return 100 - (100 / (1 + relative_strength))
 
 
+
+def _pivot_indices(values: list[float], kind: str, radius: int = 3) -> list[int]:
+    pivots = []
+    for index in range(radius, len(values) - radius):
+        window = values[index - radius:index + radius + 1]
+        if kind == "low" and values[index] == min(window):
+            pivots.append(index)
+        elif kind == "high" and values[index] == max(window):
+            pivots.append(index)
+    return pivots
+
+
+def detect_divergence(prices: list[float], oscillator: list[float], name: str) -> dict:
+    """Compare the oscillator at the latest two confirmed price swing points."""
+    result = {"indicator": name, "signal": "none", "type": "none", "swing_indices": []}
+    if len(prices) != len(oscillator) or len(prices) < 15:
+        result["signal"] = "insufficient_data"
+        return result
+
+    lows = [i for i in _pivot_indices(prices, "low") if oscillator[i] is not None]
+    highs = [i for i in _pivot_indices(prices, "high") if oscillator[i] is not None]
+    if len(lows) >= 2:
+        first, second = lows[-2:]
+        if prices[second] < prices[first] and oscillator[second] > oscillator[first]:
+            result = {"indicator": name, "signal": "bullish", "type": "regular_bullish",
+                      "swing_indices": [first, second],
+                      "price_change_pct": round((prices[second] / prices[first] - 1) * 100, 3),
+                      "oscillator_change": round(oscillator[second] - oscillator[first], 3)}
+    if len(highs) >= 2:
+        first, second = highs[-2:]
+        if prices[second] > prices[first] and oscillator[second] < oscillator[first]:
+            bearish = {"indicator": name, "signal": "bearish", "type": "regular_bearish",
+                       "swing_indices": [first, second],
+                       "price_change_pct": round((prices[second] / prices[first] - 1) * 100, 3),
+                       "oscillator_change": round(oscillator[second] - oscillator[first], 3)}
+            if result["signal"] == "none":
+                result = bearish
+            elif result["signal"] != "bearish":
+                result["signal"] = "mixed"
+                result["type"] = "conflicting_divergence"
+    return result
+
+
 def scout(tickers: list[dict]) -> list[dict]:
     findings = []
     for t in tickers:
@@ -69,6 +112,20 @@ def strategist(candles: list[list]) -> dict:
     recent_volume, previous_volume = mean(volumes[-10:]), mean(volumes[-20:-10])
     volume_state = "increasing" if recent_volume > previous_volume * 1.05 else "decreasing" if recent_volume < previous_volume * 0.95 else "stable"
 
+    # Build aligned oscillator histories so divergence compares values at the same price swings.
+    rsi_series = [None] * len(closes)
+    for index in range(14, len(closes)):
+        rsi_series[index] = rsi(closes[:index + 1], 14)
+    macd_aligned = [None] * len(closes)
+    for index in range(25, len(closes)):
+        segment = closes[:index + 1]
+        macd_aligned[index] = ema(segment, 12) - ema(segment, 26)
+    divergences = [
+        detect_divergence(closes, rsi_series, "RSI"),
+        detect_divergence(closes, macd_aligned, "MACD"),
+    ]
+    active_divergences = [item for item in divergences if item["signal"] in ("bullish", "bearish", "mixed")]
+
     signals = {
         "sma": "positive" if sma_7 > sma_25 else "negative" if sma_7 < sma_25 else "neutral",
         "ema": "positive" if last > ema_20 and (ema_50 is None or ema_20 > ema_50) else "negative" if last < ema_20 and (ema_50 is None or ema_20 < ema_50) else "neutral",
@@ -90,6 +147,9 @@ def strategist(candles: list[list]) -> dict:
         "bollinger": {"upper": round(upper_band, 8), "middle": round(band_mid, 8),
                       "lower": round(lower_band, 8), "position_pct": round(band_position, 2)},
         "volume_observation": volume_state,
+        "divergence": {"status": "detected" if active_divergences else "none",
+                       "signals": active_divergences,
+                       "note": "Potential momentum divergence only; it is not a confirmed reversal."},
         "signals": signals, "positive_signals": positive, "negative_signals": negative,
         "trend_score": score, "trend_score_out_of": len(signals), "trend": overall,
         "observation": f"{positive} positive and {negative} negative directional indicators; overall reading is {overall}.",
