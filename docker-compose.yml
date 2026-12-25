@@ -8,7 +8,7 @@ services:
     env_file:
       - .env
     environment:
-      WATCHLIST: ${WATCHLIST:-BTCUSDT,ETHUSDT,SOLUSDT}
+      WATCHLIST: ${WATCHLIST:-BTCUSDT,ETHUSDT,SOLUSDT,ZECUSDT,HYPEUSDT}
     security_opt:
       - no-new-privileges:true
     cap_drop:
