@@ -5,10 +5,13 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT:-8080}:8080"
-    env_file:
-      - .env
     environment:
       WATCHLIST: ${WATCHLIST:-BTCUSDT,ETHUSDT,SOLUSDT,ZECUSDT,HYPEUSDT}
+      MONITOR_INTERVAL_SECONDS: ${MONITOR_INTERVAL_SECONDS:-300}
+      ALERT_COOLDOWN_SECONDS: ${ALERT_COOLDOWN_SECONDS:-14400}
+      DAILY_BRIEFING_TIME: ${DAILY_BRIEFING_TIME:-08:00}
+      TIMEZONE: ${TIMEZONE:-Europe/London}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     security_opt:
       - no-new-privileges:true
     cap_drop:
